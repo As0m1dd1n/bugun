@@ -17,4 +17,4 @@ COPY --from=web /web/dist frontend/dist
 ENV PUBLIC_DEMO=true DEV_MODE=true
 # демо-данные готовятся при сборке, чтобы сервер просыпался быстро
 RUN cd backend && python -c "from app.seed import seed_if_empty; seed_if_empty()"
-CMD ["sh", "-c", "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-80}"]

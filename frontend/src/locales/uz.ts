@@ -174,6 +174,8 @@ const uz: Record<string, string> = {
 
   // поинты
   'Мои поинты': 'Ballarim',
+  'Файлы слишком большие для онлайн-демо: до 4 МБ за раз. Уберите видео или снимите короче.':
+    'Fayllar onlayn demo uchun juda katta: bir martada 4 MB gacha. Videoni olib tashlang yoki qisqaroq oling.',
   'Ваши отзывы помогли {n} {w}': 'Sharhlaringiz {n} ta oilaga yordam berdi',
   'Ваши отзывы помогут другим семьям': 'Sharhlaringiz boshqa oilalarga yordam beradi',
   'Демо-оценка по просмотрам отзывов': 'Sharhlar ko‘rilishi bo‘yicha demo baho',

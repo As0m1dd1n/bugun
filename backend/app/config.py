@@ -19,16 +19,29 @@ def _load_env() -> None:
 
 _load_env()
 
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", BACKEND / "uploads"))
 SEED_MEDIA_DIR = BACKEND / "seed_media"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
-DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{BACKEND / 'bugun.db'}"
+
+
+def _database_url() -> str:
+    # Neon и другие хостинги отдают postgres://…, а SQLAlchemy нужно явно назвать драйвер
+    url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or f"sqlite:///{BACKEND / 'bugun.db'}"
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = _database_url()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 DEV_MODE = os.getenv("DEV_MODE", "true").lower() == "true"
 # Открытое демо в интернете: у каждого посетителя своя копия базы (только SQLite)
 PUBLIC_DEMO = os.getenv("PUBLIC_DEMO", "false").lower() == "true"
 SANDBOX_DIR = Path(os.getenv("SANDBOX_DIR", BACKEND / "sandboxes"))
-MAX_SANDBOXES = 200
+MAX_SANDBOXES = 100
+# На serverless диск одной копии сервера не виден другим: там это только кэш, а файлы лежат в Postgres
+_CACHE_ONLY = PUBLIC_DEMO and DATABASE_URL.startswith("postgresql")
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/tmp/bugun-uploads" if _CACHE_ONLY else BACKEND / "uploads"))
 
 TASHKENT = timezone(timedelta(hours=5))
 FRESH_HOURS = 24

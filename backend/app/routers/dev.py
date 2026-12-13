@@ -4,7 +4,7 @@ import shutil
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
-from .. import config, db, demo_shoot, sandbox, seed
+from .. import config, db, demo_shoot, files, sandbox, seed
 from ..auth import current_user
 from ..models import Coupon, User, utcnow
 from ..services import fixes, points
@@ -26,6 +26,7 @@ def shoot(venue_id: int, session: Session = Depends(get_session)):
     venue = get_venue(venue_id, session)
     folder = config.UPLOAD_DIR / f"demo-{new_name('')}"
     paths = demo_shoot.shoot(folder, venue.scene, venue.lat, venue.lon)
+    files.keep(*(f"{folder.name}/{p.name}" for p in paths))
     return [
         {"name": p.name, "kind": "video" if p.suffix == ".mp4" else "photo", "url": f"/uploads/{folder.name}/{p.name}"}
         for p in paths

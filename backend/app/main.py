@@ -1,18 +1,31 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
-from . import config, db, sandbox
+from . import config, db, files, sandbox
 from .routers import dev, me, reviews, shop, venues
 from .seed import seed_if_empty
 from .services import i18n
 
 
+def prepare_data() -> None:
+    if not (config.PUBLIC_DEMO and db.engine.dialect.name == "postgresql"):
+        seed_if_empty()
+        return
+    # несколько копий сервера стартуют одновременно — демо-данные заливает только одна
+    with db.engine.begin() as lock:
+        lock.execute(text("SELECT pg_advisory_xact_lock(2026)"))
+        files.init()
+        sandbox.prepare()
+        seed_if_empty()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    seed_if_empty()
+    prepare_data()
     yield
 
 
@@ -33,7 +46,17 @@ for r in (me.router, venues.router, reviews.router, shop.router, dev.router):
     app.include_router(r)
 
 config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=config.UPLOAD_DIR, check_dir=False), name="uploads")
+if files.enabled():
+
+    @app.get("/uploads/{name:path}", include_in_schema=False)
+    def upload(name: str):
+        path = files.restore(name)
+        if not path:
+            raise HTTPException(404, "Not Found")
+        return FileResponse(path)
+
+else:
+    app.mount("/uploads", StaticFiles(directory=config.UPLOAD_DIR, check_dir=False), name="uploads")
 
 # Собранный фронтенд (make tunnel) раздаётся тем же сервером — одна ссылка для Telegram
 if config.FRONTEND_DIST.exists():

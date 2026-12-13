@@ -1,4 +1,5 @@
 import { getLang, tr } from './i18n'
+import { shrinkPhoto } from './shrink'
 import { initData } from './telegram'
 import type { Coupon, Me, Package, PayMethod, PointsTx, PublishResult, VenueDetail, VenueSummary, Weather, WeatherMode } from './types'
 
@@ -31,6 +32,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     throw new ApiError(0, tr('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'))
   }
+  if (res.status === 413) throw new ApiError(413, tr('Файлы слишком большие для онлайн-демо: до 4 МБ за раз. Уберите видео или снимите короче.'))
   if (!res.ok) {
     const body = await res.json().catch(() => null)
     const d = body?.detail
@@ -47,6 +49,13 @@ const post = <T>(path: string, body?: unknown) =>
     body: body ? JSON.stringify(body) : undefined,
   })
 
+async function publish(form: FormData) {
+  const files = await Promise.all((form.getAll('files') as File[]).map(shrinkPhoto))
+  form.delete('files')
+  files.forEach((f) => form.append('files', f))
+  return request<PublishResult>('/reviews', { method: 'POST', body: form })
+}
+
 export type DemoShot = { name: string; kind: 'photo' | 'video'; url: string }
 
 export const api = {
@@ -60,12 +69,12 @@ export const api = {
   weather: (id: number, day: string, mode: WeatherMode) => request<Weather>(`/venues/${id}/weather?day=${day}&mode=${mode}`),
   unlock: (id: number) => post<{ balance: number }>(`/venues/${id}/unlock`),
   coupon: (id: number) => post<{ coupon: Coupon; balance: number }>(`/venues/${id}/coupon`),
-  publish: (form: FormData) => request<PublishResult>('/reviews', { method: 'POST', body: form }),
+  publish,
   business: (id: number) => request<VenueDetail>(`/business/${id}`),
-  reportFix: (venueId: number, tag: string, photo: File) => {
+  reportFix: async (venueId: number, tag: string, photo: File) => {
     const form = new FormData()
     form.set('tag', tag)
-    form.set('photo', photo)
+    form.set('photo', await shrinkPhoto(photo))
     return request<{ ok: boolean }>(`/business/${venueId}/fixes`, { method: 'POST', body: form })
   },
   confirmFixes: () => post<{ confirmed: number }>('/dev/confirm-fixes'),

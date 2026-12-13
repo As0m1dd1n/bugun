@@ -10,3 +10,4 @@ demo-photos
 .backup-*
 .env
 .git
+.vercel

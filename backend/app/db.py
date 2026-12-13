@@ -5,8 +5,9 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from . import config
 
-connect_args = {"check_same_thread": False} if config.DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(config.DATABASE_URL, connect_args=connect_args)
+# prepare_threshold=None: пулеры вроде Neon не держат подготовленные запросы между транзакциями
+connect_args = {"check_same_thread": False} if config.DATABASE_URL.startswith("sqlite") else {"prepare_threshold": None}
+engine = create_engine(config.DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 # id посетителя открытого демо; пусто — обычный запуск с общей базой
 sandbox_id: ContextVar[str] = ContextVar("sandbox_id", default="")
 

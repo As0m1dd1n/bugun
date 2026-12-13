@@ -7,7 +7,7 @@ from pathlib import Path
 import imagehash
 from PIL import Image, ImageFilter, ImageOps
 
-from .. import config
+from .. import config, files
 
 
 def new_name(ext: str) -> str:
@@ -29,7 +29,9 @@ def store_photo(source: Path) -> tuple[str, str]:
     img.thumbnail((1600, 1600))
     name = new_name(".jpg")
     img.save(config.UPLOAD_DIR / name, quality=86)
-    return name, _blur(img)
+    blurred = _blur(img)
+    files.keep(name, blurred)
+    return name, blurred
 
 
 def store_video(source: Path, ext: str) -> tuple[str, str, str | None]:
@@ -52,8 +54,11 @@ def store_video(source: Path, ext: str) -> tuple[str, str, str | None]:
     ).returncode == 0
     if made:
         with Image.open(config.UPLOAD_DIR / poster) as img:
-            return name, _blur(img.convert("RGB")), poster
-    return name, _blur(Image.new("RGB", (360, 270), (90, 120, 116))), None
+            blurred = _blur(img.convert("RGB"))
+    else:
+        poster, blurred = None, _blur(Image.new("RGB", (360, 270), (90, 120, 116)))
+    files.keep(name, blurred, poster)
+    return name, blurred, poster
 
 
 def perceptual_hash(source: Path) -> str:
