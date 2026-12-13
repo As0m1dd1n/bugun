@@ -6,6 +6,7 @@ import time
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from . import config
@@ -42,7 +43,11 @@ def get_or_create(session: Session, tg_id: str, name: str) -> User:
             return user
         user = User(tg_id=tg_id, name=name)
         session.add(user)
-        session.flush()
+        try:
+            session.flush()
+        except IntegrityError:  # другая копия сервера создала его раньше: замок выше действует в одном процессе
+            session.rollback()
+            return session.exec(select(User).where(User.tg_id == tg_id)).one()
         points.add(session, user.id, points.WELCOME, "welcome")
         session.commit()
         session.refresh(user)
